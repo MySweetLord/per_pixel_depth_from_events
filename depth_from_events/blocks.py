@@ -51,6 +51,7 @@ class minGRU(nn.Module):
         self.to_h_and_z = Linear(dim, dim_inner * 2, bias = False)
         self.to_out     = Linear(dim_inner, dim, bias = False) if proj_out else Identity()
 
+
     def forward(self, x, prev_h = None, return_next_prev_h = False):
         seq_len = x.shape[1]
         h, z = self.to_h_and_z(x).chunk(2, dim = -1)

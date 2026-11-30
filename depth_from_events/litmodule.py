@@ -199,7 +199,7 @@ class Train(LightningModule):
                     # default batch size (seq_len) gives same value but rounding errors
                     for name, value in loss_fn.compute_and_reset().items():
                         if stage == "train" and value:
-                            self.log(f"{stage}/{name}", value, batch_size=1, on_epoch=True, prog_bar=True)
+                            self.log(f"{stage}/{name}", value, batch_size=1, on_step = False, on_epoch=True, prog_bar=True)
                         elif stage == "validate" and value:
                             if name.startswith("depth_disparity") and isinstance(value, tuple):
                                 log[name] = value

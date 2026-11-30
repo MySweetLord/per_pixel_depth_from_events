@@ -17,9 +17,6 @@ class LocalCheckpoint(Callback):
         if not trainer.is_global_zero or epoch % self.every_n_epochs != 0:
             return
 
-        if self.config_yaml is None:
-            raise RuntimeError("Training config was not provided")
-
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
         latest = self.output_dir / "latest.ckpt"
