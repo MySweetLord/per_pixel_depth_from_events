@@ -26,21 +26,22 @@ from depth_from_events.data_utils import (
 
 @dataclass
 class MvsecSequence:
-    root_dir: str
-    recording: str
-    time_window: float  # s
-    chunk_size: int = 100
-    seq_len: int | None = None
-    time: tuple[float, float] | None = None  # start, end
-    crop: tuple[int, ...] | None = None  # height, width or top, left, bottom, right
-    rectify: bool = False
-    augmentations: list[str] | None = None
-    gt: list[str] | None = None
+    root_dir:       str
+    recording:      str
+    time_window:    float                               # s
+    chunk_size:     int                         = 100
+    seq_len:        int | None                  = None
+    time:           tuple[float, float] | None  = None  # start, end
+    crop:           tuple[int, ...] | None      = None  # height, width or top, left, bottom, right
+    rectify:        bool                        = False
+    augmentations:  list[str] | None            = None
+    gt:             list[str] | None            = None
+
 
     def __post_init__(self):
         # defaults
-        self.root_dir = Path(self.root_dir)
-        self.sensor_size = (260, 346)  # height, width
+        self.root_dir       = Path(self.root_dir)
+        self.sensor_size    = (260, 346)            # height, width
 
         # make paths
         recording = self.recording[:-1]  # remove trailing number
@@ -60,13 +61,13 @@ class MvsecSequence:
         assert not (self.augmentations is not None and self.gt)  # no augmentations on gt
 
         self._data_path = paths["data"]
-        self._gt_path = paths["gt"]
+        self._gt_path   = paths["gt"]
 
         # open large h5 files only once
         self.fs = dict(
-            data=h5py.File(self._data_path, "r"),
-            gt=h5py.File(self._gt_path, "r"),
-        )
+                    data = h5py.File(self._data_path, "r"),
+                    gt   = h5py.File(self._gt_path, "r"),
+                        )
 
         # forward rectification map
         # distorted -> rectified coords
@@ -80,15 +81,19 @@ class MvsecSequence:
         # more work, but prevents lines in accumulated event frames
         with open(paths["calibration"], "r") as f:
             cam_to_cam = yaml.safe_load(f)
+
         fx, fy, cx, cy = cam_to_cam["cam0"]["intrinsics"]
-        K_dist = np.array([[fx, 0, cx], [0, fy, cy], [0, 0, 1]])
+
+        K_dist      = np.array([[fx, 0, cx], [0, fy, cy], [0, 0, 1]])
         self.K_rect = np.array(cam_to_cam["cam0"]["projection_matrix"])[:, :3]
-        R_rect = np.array(cam_to_cam["cam0"]["rectification_matrix"])
+        R_rect      = np.array(cam_to_cam["cam0"]["rectification_matrix"])
         dist_coeffs = np.array(cam_to_cam["cam0"]["distortion_coeffs"])
-        resolution = cam_to_cam["cam0"]["resolution"]  # xy
+        resolution  = cam_to_cam["cam0"]["resolution"]  # xy
+
         rect_map_x, rect_map_y = cv2.fisheye.initUndistortRectifyMap(
             K_dist, dist_coeffs, R_rect, self.K_rect, resolution, cv2.CV_32F
         )
+
         self.bw_rect_map = np.stack([rect_map_x, rect_map_y], axis=-1)  # needs to be .fisheye!
 
         # get duration of recording
@@ -166,13 +171,16 @@ class MvsecSequence:
                 if np.random.rand() < 0.5:
                     self.augmentation.append(aug)
 
+
     def reset(self):
         self.init_slice()  # slice up dataset
         self.init_crop()  # pre-compute crop
         self.init_augmentation()  # pre-compute augmentation
 
+
     def __len__(self):
         return len(self.chunk_map)
+
 
     def __getitem__(self, idx):
         # get new random slice, crop, augmentations
@@ -416,24 +424,26 @@ class MvsecDataModule(LightningDataModule):
         self.val_time         = val_time
 
     def setup(self, stage):
+
         if stage == "fit":
             train_sequence = partial(
-                MvsecSequence,
-                root_dir=self.root_dir,
-                time_window=self.time_window,
-                seq_len=self.train_seq_len,
-                crop=self.train_crop,
-                rectify=self.rectify,
-                augmentations=self.augmentations,
-            )
+                                    MvsecSequence,
+                                    root_dir      = self.root_dir,
+                                    time_window   = self.time_window,
+                                    seq_len       = self.train_seq_len,
+                                    crop          = self.train_crop,
+                                    rectify       = self.rectify,
+                                    augmentations = self.augmentations,
+                                )
+            
             train_recordings, train_time = [], []
+
             for rec, time in zip(self.train_recordings, self.train_time):
                 seq = train_sequence(recording=rec, time=time)
                 train_recordings.extend([rec] * int(seq.rec_duration // seq.seq_duration))
                 train_time.extend([time] * int(seq.rec_duration // seq.seq_duration))
-            self.train_dataset = ConcatDataset(
-                [train_sequence(recording=rec, time=time) for rec, time in zip(train_recordings, train_time)]
-            )
+
+            self.train_dataset = ConcatDataset([train_sequence(recording=rec, time=time) for rec, time in zip(train_recordings, train_time)])
             self.train_frame_shape = (self.batch_size, 2, *train_sequence(recording=train_recordings[0]).frame_shape)
 
         if stage in ["fit", "validate"]:

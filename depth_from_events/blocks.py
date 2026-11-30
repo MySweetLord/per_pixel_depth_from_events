@@ -42,19 +42,14 @@ def log_g(x):
 
 class minGRU(nn.Module):
 
-    def __init__(self, dim, expansion_factor = 1., proj_out = None):
+    def __init__(self, input_dim, hidden_dim):
         super().__init__()
 
-        dim_inner = int(dim * expansion_factor)
-        proj_out  = default(proj_out, expansion_factor != 1.)
+        self.to_h_and_z = Linear(input_dim, hidden_dim * 2, bias = False)
 
-        self.to_h_and_z = Linear(dim, dim_inner * 2, bias = False)
-        self.to_out     = Linear(dim_inner, dim, bias = False) if proj_out else Identity()
-
-
-    def forward(self, x, prev_h = None, return_next_prev_h = False):
+    def forward(self, x, prev_h = None):
         seq_len = x.shape[1]
-        h, z = self.to_h_and_z(x).chunk(2, dim = -1)
+        h, z    = self.to_h_and_z(x).chunk(2, dim = -1)
 
         if seq_len == 1:
             # handle sequential
@@ -78,11 +73,4 @@ class minGRU(nn.Module):
             out = heinsen_associative_scan_log(log_coeffs, log_values)
             out = out[:, -seq_len:]
 
-        next_prev_h = out[:, -1:]                                           # out = [h1, h2, ..., hT] and next_prev_h = hT
-
-        out = self.to_out(out)                                              # y_t = C*h_t = Linear_dy(h_t)
-
-        if not return_next_prev_h:
-            return out
-
-        return out, next_prev_h
+        return out
